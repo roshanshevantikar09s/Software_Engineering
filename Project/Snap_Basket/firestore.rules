@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Trusted Admin verification strictly via Firebase Auth Custom Claims
+    // Set via Firebase Admin SDK (scripts/setAdminClaim.mjs) or Cloud Functions.
+    // Never trust client-editable Firestore fields to grant admin privileges.
+    function isVerifiedAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    // 1. Users Collection: private to owner & verified admins; role escalation strictly blocked
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isVerifiedAdmin();
+
+      // New users can only register with role == 'user' and active status
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'user'
+        && (!('accountStatus' in request.resource.data) || request.resource.data.accountStatus == 'active')
+        && request.resource.data.keys().hasAll(['uid', 'name', 'email', 'role', 'createdAt']);
+
+      // Users can update only their own non-privileged profile fields (uid, role, accountStatus immutable)
+      allow update: if (
+        isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.get('accountStatus', 'active') == resource.data.get('accountStatus', 'active')
+      ) || isVerifiedAdmin();
+
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // 2. Categories Collection: public storefront read, verified admin-only write
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isVerifiedAdmin();
+    }
+
+    // 3. Products Collection: public storefront read, verified admin-only write
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isVerifiedAdmin();
+    }
+
+    // 4. Orders Collection: owner creates/reads own orders; verified admin reads & updates statuses
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isVerifiedAdmin());
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.orderStatus in ['Pending', 'Confirmed']
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount >= 0
+        && request.resource.data.keys().hasAll([
+          'orderId', 'userId', 'products', 'totalAmount',
+          'deliveryAddress', 'paymentMethod', 'orderStatus', 'createdAt'
+        ]);
+
+      allow update, delete: if isVerifiedAdmin();
+    }
+
+    // 5. Cart Collection: strictly private to signed-in owner
+    match /cart/{userId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.products is list;
+    }
+
+    // 6. Wishlist Collection: strictly private to signed-in owner
+    match /wishlist/{userId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.products is list;
+    }
+
+    // 7. Coupons & Store Settings: public read for checkout/storefront, verified admin-only write
+    match /coupons/{couponCode} {
+      allow read: if true;
+      allow create, update, delete: if isVerifiedAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update, delete: if isVerifiedAdmin();
+    }
+  }
+}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+       <form action="">
+        <div>
+            <input type="text" onblur="return validation(nm,nmerr)" placeholder="enter your name" id="nm">
+            <span id="nmerr"></span>
+        </div>
+        <div>
+            <input type="email" onblur="return validation(em,emerr)" placeholder="enter your email" id="em">
+            <span id="emerr"></span>
+        </div>
+        <div>
+            <input type="text" onblur="return validation(ph,pherr)" placeholder="enter your phone" id="ph">
+            <span id="pherr"></span>
+        </div>
+        <div>
+            <input type="password" onblur="return validation(psw,pswerr)" placeholder="enter your password" id="psw">
+            <span id="pswerr"></span>
+        </div>
+        <div>
+            <input type="submit">
+        </div>
+    </form>
+
+    <script>
+
+        function validation(inp,err){
+            if(inp.value == "" || inp.value == null){
+                err.innerHTML = "Required this field"
+                err.style.color = "red"
+                inp.style.border = "2px solid red"
+                return false
+            }
+            else{
+                 err.innerHTML = ""
+                inp.style.border = "2px solid green"
+            }
+        }
+
+    </script>
+
+</body>
+</html> 

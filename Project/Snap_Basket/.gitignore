@@ -1,0 +1,17 @@
+# Dependencies & Build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment Secrets (NEVER commit .env files)
+.env
+.env.*
+!.env.example
+
+# Local database runtime file
+server/database.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
